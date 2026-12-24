@@ -49,7 +49,7 @@ Curation has limits. RE-USE's light quality filter (2,506 of 2,518 hours kept) b
 These are my inferences from the evidence above; none has been tested in this repo.
 
 1. **Align the reverb target.** Shift the clean target by the impulse response's direct-path delay, then retrain a small baseline. Cheap, and it affects every model here.
-1. **Use real noise and better speech.** Wire in the existing `NoiseFromFile` and `ReverbFromFile`, add 48 kHz sources, and filter lightly. Check licences first: EARS is non-commercial.
+1. **Use real noise and better speech.** Add audiomentations' `AddBackgroundNoise` and `ApplyImpulseResponse` (the latter needs the same delay correction), add 48 kHz sources, and filter lightly. Check licences first: EARS is non-commercial.
 1. **Fix evaluation before judging the flow model.** Compare `FlowUNet1D` at 1, 2, 4 and 8 steps with `UNet1D` on equal data and compute. Add ESTOI, two recognisers, a held-out MOS predictor and a mismatched set such as EARS-WHAM. DNSMOS should not be the sole primary metric, as the proposal suggests.
 1. **Move the hybrid forward.** Freeze `unet1d-vctk-48khz` and train a residual GAN refiner. This merges proposal phases 2 and 3 and should precede phase 4 distillation.
 1. **Post-train `FlowUNet1D` on its own rollouts**, but only if item 3 shows quality falling as steps increase.
