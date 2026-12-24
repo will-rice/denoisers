@@ -1,6 +1,7 @@
 """Lightning datamodule."""
 
-from typing import Optional
+from collections.abc import Sized
+from typing import Optional, cast
 
 import numpy as np
 import torch
@@ -22,8 +23,10 @@ class DenoisersDataModule(LightningDataModule):
 
     def setup(self, stage: Optional[str] = "fit") -> None:
         """Split datasets."""
-        train_split = int(np.floor(len(self._dataset) * 0.95))  # type: ignore
-        val_split = int(np.ceil(len(self._dataset) * 0.05))  # type: ignore
+        # Dataset does not declare __len__, but random_split requires a sized one.
+        num_samples = len(cast(Sized, self._dataset))
+        train_split = int(np.floor(num_samples * 0.95))
+        val_split = int(np.ceil(num_samples * 0.05))
 
         self.train_dataset, self.val_dataset = torch.utils.data.random_split(
             self._dataset,

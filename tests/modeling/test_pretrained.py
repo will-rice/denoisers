@@ -48,7 +48,8 @@ def test_unet1d_vctk_48khz():
 
 def test_unet1d_xeno_canto_32khz():
     """Test UNet1D 32kHz Xeno-canto, a legacy-layout checkpoint."""
-    model, loading_info = UNet1DModel.from_pretrained(
+    # transformers annotates only the model, not the (model, info) tuple returned here.
+    model, loading_info = UNet1DModel.from_pretrained(  # ty: ignore[not-iterable]
         "wrice/unet1d-xeno-canto-32khz", output_loading_info=True
     )
     model.eval()

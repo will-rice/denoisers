@@ -136,15 +136,15 @@ train unet1d my-unet1d-model /path/to/data_root/ \
 
 ### Training Parameters
 
-| Parameter       | Description                                   | Default               |
-| --------------- | --------------------------------------------- | --------------------- |
-| `--batch_size`  | Training batch size                           | 64                    |
-| `--num_devices` | Number of GPUs to use                         | 1 (if CUDA available) |
-| `--num_workers` | Data loading workers                          | 4                     |
-| `--ema`         | Enable Exponential Moving Average             | False                 |
-| `--push_to_hub` | Push model to Hugging Face Hub after training | False                 |
-| `--seed`        | Random seed for reproducibility               | 1234                  |
-| `--project`     | Weights & Biases project name                 | "denoisers"           |
+| Parameter       | Description                                   | Default     |
+| --------------- | --------------------------------------------- | ----------- |
+| `--batch_size`  | Training batch size                           | 64          |
+| `--num_devices` | Number of devices to use                      | 1           |
+| `--num_workers` | Data loading workers                          | 4           |
+| `--ema`         | Enable Exponential Moving Average             | False       |
+| `--push_to_hub` | Push model to Hugging Face Hub after training | False       |
+| `--seed`        | Random seed for reproducibility               | 1234        |
+| `--project`     | Weights & Biases project name                 | "denoisers" |
 
 ### Custom Configuration
 
@@ -252,7 +252,7 @@ prek install
 
 The project maintains high code quality standards:
 
-- **Type Checking**: MyPy static type analysis
+- **Type Checking**: ty static type analysis
 - **Linting**: Ruff for code formatting and style
 - **Testing**: Pytest with comprehensive test coverage
 - **Documentation**: Google-style docstrings

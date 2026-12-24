@@ -1,5 +1,6 @@
 """General utilities for the denoisers."""
 
+from collections.abc import Iterable, Sequence
 from typing import Any, Optional
 
 import librosa
@@ -27,6 +28,22 @@ def sequence_mask(length: Any, max_length: Optional[Any] = None) -> torch.Tensor
     return mask.unsqueeze(1)
 
 
+def _log_image_grid(rows: Iterable[Sequence[Any]], name: str) -> None:
+    """Log a (clean, noisy, preds) image grid to wandb, one example per row."""
+    rows = list(rows)
+    fig, axes = plt.subplots(len(rows), 3, figsize=(20, 5 * len(rows)), squeeze=False)
+    for row_axes, images in zip(axes, rows, strict=True):
+        for ax, image, title in zip(
+            row_axes, images, ("clean", "noisy", "preds"), strict=True
+        ):
+            ax.imshow(image, origin="lower", aspect="auto")
+            ax.axis("off")
+            ax.set_title(title)
+
+    wandb.log({f"{name}_images": wandb.Image(fig)})
+    plt.close(fig)
+
+
 def plot_image_batch(
     clean: torch.Tensor,
     noisy: torch.Tensor,
@@ -34,27 +51,8 @@ def plot_image_batch(
     name: str,
 ) -> None:
     """Plot a batch of images and log them to wandb."""
-    np_clean = clean.squeeze(1).float().numpy(force=True)[:5]
-    np_noisy = noisy.squeeze(1).float().numpy(force=True)[:5]
-    np_preds = preds.squeeze(1).float().numpy(force=True)[:5]
-
-    fig, ax = plt.subplots(len(np_clean), 3, figsize=(20, 5 * len(np_clean)))
-    for i, (c, n, p) in enumerate(zip(np_clean, np_noisy, np_preds, strict=False)):
-        ax[i][0].imshow(c, origin="lower", aspect="auto")
-        ax[i][0].axis("off")
-        ax[i][0].title.set_text("clean")
-
-        ax[i][1].imshow(n, origin="lower", aspect="auto")
-        ax[i][1].axis("off")
-        ax[i][1].title.set_text("noisy")
-
-        ax[i][2].imshow(p, origin="lower", aspect="auto")
-        ax[i][2].axis("off")
-        ax[i][2].title.set_text("preds")
-
-    wandb.log({f"{name}_images": wandb.Image(fig)})
-
-    plt.close()
+    images = [x.squeeze(1).float().numpy(force=True)[:5] for x in (clean, noisy, preds)]
+    _log_image_grid(zip(*images, strict=False), name)
 
 
 def plot_image_from_audio(
@@ -64,34 +62,13 @@ def plot_image_from_audio(
     lengths: torch.Tensor,
     name: str,
 ) -> None:
-    """Plot a batch of images and log them to wandb."""
-    clean = clean.squeeze(1).float().cpu().detach()[:5]
-    noisy = noisy.squeeze(1).float().cpu().detach()[:5]
-    preds = preds.squeeze(1).float().cpu().detach()[:5]
-
-    fig, ax = plt.subplots(len(clean), 3, figsize=(20, 5 * len(clean)))
-
-    for i, (c, n, p, length) in enumerate(
-        zip(clean, noisy, preds, lengths, strict=False)
-    ):
-        original_spec = librosa.power_to_db(SPEC_FN(c[:length]))
-        noisy_spec = librosa.power_to_db(SPEC_FN(n[:length]))
-        pred_spec = librosa.power_to_db(SPEC_FN(p[:length]))
-
-        ax[i][0].imshow(original_spec, origin="lower", aspect="auto")
-        ax[i][0].axis("off")
-        ax[i][0].title.set_text("clean")
-
-        ax[i][1].imshow(noisy_spec, origin="lower", aspect="auto")
-        ax[i][1].axis("off")
-        ax[i][1].title.set_text("noisy")
-
-        ax[i][2].imshow(pred_spec, origin="lower", aspect="auto")
-        ax[i][2].axis("off")
-        ax[i][2].title.set_text("preds")
-
-    wandb.log({f"{name}_images": wandb.Image(fig)})
-    plt.close()
+    """Plot spectrograms of a batch of audio and log them to wandb."""
+    audio = [x.squeeze(1).float().cpu().detach()[:5] for x in (clean, noisy, preds)]
+    rows = [
+        [librosa.power_to_db(SPEC_FN(x[:length])) for x in example]
+        for *example, length in zip(*audio, lengths, strict=False)
+    ]
+    _log_image_grid(rows, name)
 
 
 def log_audio_batch(

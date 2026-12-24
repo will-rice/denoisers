@@ -24,10 +24,10 @@ repos:
         entry: uv run ruff check . --fix
         pass_filenames: false
         always_run: true
-      - id: mypy
-        name: mypy
+      - id: ty
+        name: ty
         language: system
-        entry: uv run mypy .
+        entry: uv run ty check
         pass_filenames: false
         always_run: true
       - id: pytest

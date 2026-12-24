@@ -1,8 +1,10 @@
 """Tests for WaveUNet model."""
 
 import torch
+from torch import nn
 
 from denoisers.modeling.unet1d.model import UNet1DConfig, UNet1DModel
+from denoisers.modeling.unet1d.modules import DownBlock1D
 
 
 def test_config():
@@ -57,9 +59,14 @@ def test_legacy_layout() -> None:
     model = UNet1DModel(config)
     model.eval()
 
-    res_block = model.model.encoder_layers[0].res_block
-    assert res_block.norm_1.norm.num_channels == 4
-    assert res_block.norm_2.norm.num_channels == 8
+    down_block = model.model.encoder_layers[0]
+    assert isinstance(down_block, DownBlock1D)
+    norm_1 = down_block.res_block.norm_1.norm
+    norm_2 = down_block.res_block.norm_2.norm
+    assert isinstance(norm_1, nn.GroupNorm)
+    assert isinstance(norm_2, nn.GroupNorm)
+    assert norm_1.num_channels == 4
+    assert norm_2.num_channels == 8
 
     audio = torch.randn(1, 1, config.max_length)
     with torch.no_grad():

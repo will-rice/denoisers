@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import numpy as np
+import pytest
 import torch
 import torchaudio
 from torch import Tensor
@@ -9,6 +11,7 @@ from torchcodec.decoders import AudioDecoder
 
 from denoisers.testing import sine_wave
 from denoisers.transforms import (
+    AlignedRoomSimulator,
     BreakTransform,
     ClipTransform,
     FilterTransform,
@@ -53,13 +56,16 @@ def test_filter_transform() -> None:
 
 def test_clip_transform() -> None:
     """Test clip transform."""
-    transform = ClipTransform(p=1.0, clip_ceil=0.5, clip_floor=-0.5)
+    transform = ClipTransform(p=1.0, clip_ceil=0.5, clip_floor=0.5)
     audio = sine_wave(800, 1, 16000)
     noisy_audio = transform(audio.clone())
 
     assert isinstance(noisy_audio, Tensor)
     assert audio.shape == noisy_audio.shape
     assert not torch.isclose(audio, noisy_audio).all()
+
+    # Clipping is symmetric, so negative peaks keep their sign.
+    torch.testing.assert_close(noisy_audio, audio.clamp(-0.5, 0.5))
 
     noisy_audio = transform(audio.numpy())
     assert isinstance(noisy_audio, Tensor)
@@ -174,3 +180,33 @@ def test_time_mask() -> None:
     noisy_spec = TimeMask(num_masks=2, size=20, p=1.0)(spec)
     assert noisy_spec.shape == spec.shape
     assert noisy_spec.sum() < spec.sum()
+
+
+@pytest.mark.parametrize("sample_rate", [8000, 24000, 48000])
+def test_aligned_room_simulator(sample_rate: int) -> None:
+    """The direct path of the reverberant output lines up with the input."""
+    transform = AlignedRoomSimulator(
+        p=1.0, leave_length_unchanged=True, use_ray_tracing=False
+    )
+    impulse = np.zeros((1, sample_rate), dtype=np.float32)
+    impulse[0, 1000] = 1.0
+
+    for _ in range(5):
+        output = transform(impulse, sample_rate)
+        assert output.shape == impulse.shape
+        assert output.dtype == impulse.dtype
+        assert abs(int(np.argmax(np.abs(output))) - 1000) <= 1
+
+
+@pytest.mark.parametrize("sample_rate", [8000, 24000, 48000])
+def test_aligned_room_simulator_level(sample_rate: int) -> None:
+    """Without reflections, the output is as loud as the input."""
+    transform = AlignedRoomSimulator(
+        p=1.0, max_order=0, leave_length_unchanged=True, use_ray_tracing=False
+    )
+    audio = 0.1 * sine_wave(800, 1, sample_rate).numpy()
+
+    for _ in range(5):
+        output = transform(audio, sample_rate)
+        assert output.dtype == audio.dtype
+        assert np.std(output) == pytest.approx(np.std(audio), rel=0.05)

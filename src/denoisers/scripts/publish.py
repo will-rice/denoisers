@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from denoisers.modeling import CONFIGS, MODELS
+from denoisers.modeling import MODELS
 
 
 def main() -> None:
@@ -14,8 +14,7 @@ def main() -> None:
     parser.add_argument("path", type=Path)
     args = parser.parse_args()
 
-    model = MODELS[args.model](CONFIGS[args.model]())
-    model.from_pretrained(args.path)
+    model = MODELS[args.model].from_pretrained(args.path)
     model.push_to_hub(args.name)
 
 

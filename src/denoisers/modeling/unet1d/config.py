@@ -4,6 +4,8 @@ from typing import Any, Optional
 
 from transformers import PretrainedConfig
 
+DEFAULT_CHANNELS = tuple(range(32, 385, 32))
+
 
 class UNet1DConfig(PretrainedConfig):
     """Configuration class to store the configuration of a `UNet1DModel`.
@@ -16,20 +18,7 @@ class UNet1DConfig(PretrainedConfig):
 
     def __init__(
         self,
-        channels: tuple[int, ...] = (
-            32,
-            64,
-            96,
-            128,
-            160,
-            192,
-            224,
-            256,
-            288,
-            320,
-            352,
-            384,
-        ),
+        channels: tuple[int, ...] = DEFAULT_CHANNELS,
         kernel_size: int = 3,
         num_groups: Optional[int] = None,
         dropout: float = 0.1,

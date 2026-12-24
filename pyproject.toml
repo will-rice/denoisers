@@ -19,7 +19,7 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 dependencies = [
-    "mypy>=2.3.0",
+    "ty>=1.5.0",
     "pydocstyle>=6.3.0",
     "pytest>=9.1.1",
     "ruff>=0.15.22",
@@ -62,11 +62,12 @@ filterwarnings = [
     "ignore::DeprecationWarning",
 ]
 
-[tool.mypy]
-ignore_missing_imports = true
-follow_imports_for_stubs = true
-strict = false
-exclude = [".venv"]
+# gradio is provided by the Hugging Face Space, not by this package.
+[[tool.ty.overrides]]
+include = ["demo/app.py"]
+
+[tool.ty.overrides.analysis]
+allowed-unresolved-imports = ["gradio"]
 
 [project.scripts]
 train = "denoisers.scripts.train:main"
