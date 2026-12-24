@@ -139,7 +139,7 @@ train unet1d my-unet1d-model /path/to/data_root/ \
 | Parameter       | Description                                   | Default               |
 | --------------- | --------------------------------------------- | --------------------- |
 | `--batch_size`  | Training batch size                           | 64                    |
-| `--num_devices` | Number of GPUs to use                         | 1 (if CUDA available) |
+| `--num_devices` | Number of devices to use                      | 1                     |
 | `--num_workers` | Data loading workers                          | 4                     |
 | `--ema`         | Enable Exponential Moving Average             | False                 |
 | `--push_to_hub` | Push model to Hugging Face Hub after training | False                 |
