@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import torch
-from audiomentations import AddColorNoise, AddGaussianNoise, Compose
+from audiomentations import AddColorNoise, AddGaussianSNR, Compose
 from torch.utils.data import Dataset
 from torchcodec.decoders import AudioDecoder
 
@@ -50,7 +50,7 @@ class AudioDataset(Dataset):
                     p=0.8, leave_length_unchanged=True, use_ray_tracing=False
                 ),
                 AddColorNoise(p=0.97),
-                AddGaussianNoise(p=0.97),
+                AddGaussianSNR(p=0.97),
             ]
         )
 
