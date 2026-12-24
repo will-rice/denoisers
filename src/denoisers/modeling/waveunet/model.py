@@ -28,6 +28,8 @@ class WaveUNetModel(PreTrainedModel):
             upsample_kernel_size=config.upsample_kernel_size,
             dropout=config.dropout,
             activation=config.activation,
+            norm_type=config.norm_type,
+            num_groups=config.num_groups,
         )
         self.post_init()
 
@@ -95,6 +97,8 @@ class WaveUNet(nn.Module):
                     kernel_size=upsample_kernel_size,
                     dropout=dropout,
                     activation=activation,
+                    norm_type=norm_type,
+                    num_groups=num_groups,
                 )
                 for i in reversed(range(len(in_channels) - 1))
             ],

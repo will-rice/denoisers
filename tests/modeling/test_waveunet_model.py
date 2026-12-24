@@ -79,3 +79,19 @@ def test_downsample_block_1d():
     out = block(audio)
 
     assert out.shape == (1, 2, 400)
+
+
+def test_norm_config() -> None:
+    """The configured normalization is used throughout the model."""
+    config = WaveUNetConfig(
+        max_length=16384, in_channels=(4, 8, 12), norm_type="group", num_groups=2
+    )
+    model = WaveUNetModel(config)
+
+    norms = [m.norm for m in model.modules() if isinstance(m, Normalization)]
+    assert len(norms) == 5
+    assert all(isinstance(n, torch.nn.GroupNorm) for n in norms)
+    assert all(n.num_groups == 2 for n in norms)
+
+    audio = torch.randn(1, 1, config.max_length)
+    assert model(audio).audio.shape == audio.shape
