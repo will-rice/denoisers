@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "denoisers"
-version = "0.3.3"
+version = "0.4.0"
 authors = [
   { name="Will Rice", email="wrice20@gmail.com" },
 ]
