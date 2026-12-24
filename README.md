@@ -252,7 +252,7 @@ prek install
 
 The project maintains high code quality standards:
 
-- **Type Checking**: MyPy static type analysis
+- **Type Checking**: ty static type analysis
 - **Linting**: Ruff for code formatting and style
 - **Testing**: Pytest with comprehensive test coverage
 - **Documentation**: Google-style docstrings

@@ -58,7 +58,8 @@ class AudioDataset(Dataset):
         """Return length of dataset."""
         return len(self._paths)
 
-    def __getitem__(self, idx: int) -> Batch:
+    # The base class names this parameter `index`; renaming ours would break callers.
+    def __getitem__(self, idx: int) -> Batch:  # ty: ignore[lost-keyword-for-regular-parameter]
         """Return item from dataset."""
         path = self._paths[idx]
         new_sr = (

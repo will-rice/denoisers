@@ -142,7 +142,7 @@ class DenoisersLightningModule(LightningModule):
         self.model.save_pretrained(self.trainer.default_root_dir + "/" + model_name)
 
         if self.push_to_hub:
-            self.model.push_to_hub(model_name)  # type: ignore[arg-type]
+            self.model.push_to_hub(model_name)
 
         garbage_collection_cuda()
 

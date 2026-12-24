@@ -8,7 +8,7 @@ import pyroomacoustics as pra
 import torch
 import torchaudio
 from audiomentations import RoomSimulator
-from pedalboard import Reverb  # type: ignore
+from pedalboard import Reverb
 from torch import Tensor, nn
 from torchcodec.decoders import AudioDecoder
 
@@ -224,13 +224,15 @@ class SpecTransform(RandomTransform):
         x = torchaudio.functional.biquad(
             x,
             1,
-            self.b_hp[0],
-            self.b_hp[1],
+            float(self.b_hp[0]),
+            float(self.b_hp[1]),
             1,
-            self.a_hp[0],
-            self.a_hp[1],
+            float(self.a_hp[0]),
+            float(self.a_hp[1]),
         )
-        x = torchaudio.functional.biquad(x, 1, b1, b2, 1, a1, a2)
+        x = torchaudio.functional.biquad(
+            x, 1, float(b1), float(b2), 1, float(a1), float(a2)
+        )
         return x
 
 
