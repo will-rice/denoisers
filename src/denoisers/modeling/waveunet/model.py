@@ -7,18 +7,11 @@ from torch import nn
 from transformers import PreTrainedModel
 
 from denoisers.modeling.modules import Activation, Normalization
-from denoisers.modeling.waveunet.config import WaveUNetConfig
+from denoisers.modeling.outputs import DenoiserModelOutputs
+from denoisers.modeling.waveunet.config import DEFAULT_CHANNELS, WaveUNetConfig
 from denoisers.modeling.waveunet.modules import DownsampleBlock1D, UpsampleBlock1D
 
-
-class WaveUNetModelOutputs:
-    """Class for holding model outputs."""
-
-    def __init__(
-        self, audio: torch.Tensor, noise: Optional[torch.Tensor] = None
-    ) -> None:
-        self.audio = audio
-        self.noise = noise
+WaveUNetModelOutputs = DenoiserModelOutputs
 
 
 class WaveUNetModel(PreTrainedModel):
@@ -54,20 +47,7 @@ class WaveUNet(nn.Module):
 
     def __init__(
         self,
-        in_channels: tuple[int, ...] = (
-            24,
-            48,
-            72,
-            96,
-            120,
-            144,
-            168,
-            192,
-            216,
-            240,
-            264,
-            288,
-        ),
+        in_channels: tuple[int, ...] = DEFAULT_CHANNELS,
         downsample_kernel_size: int = 15,
         upsample_kernel_size: int = 5,
         dropout: float = 0.0,

@@ -3,7 +3,6 @@
 from typing import Any, cast
 
 import torch
-import torchaudio
 import wandb
 from lightning_utilities.core.rank_zero import rank_zero_only
 from pytorch_lightning import LightningModule
@@ -17,13 +16,13 @@ from torchmetrics.audio import (
     SignalDistortionRatio,
     SignalNoiseRatio,
 )
-from torchmetrics.functional.audio import deep_noise_suppression_mean_opinion_score
 from transformers import PreTrainedModel
 
 from denoisers.datasets.audio import Batch
 from denoisers.losses import MultiResolutionSTFTLoss
 from denoisers.metrics import DNSMOS
 from denoisers.modeling.flowunet1d.model import FlowUNet1DModel
+from denoisers.modeling.outputs import DenoiserModelOutputs
 from denoisers.utils import log_audio_batch, plot_image_from_audio
 
 
@@ -46,23 +45,17 @@ class DenoisersLightningModule(LightningModule):
             )
         self.loss_fn = nn.L1Loss()
         self.stft_loss = MultiResolutionSTFTLoss()
-        self.train_metrics = MetricCollection(
+        metrics = MetricCollection(
             {
-                "train_snr": SignalNoiseRatio(),
-                "train_sdr": SignalDistortionRatio(),
-                "train_sisnr": ScaleInvariantSignalNoiseRatio(),
-                "train_sisdr": ScaleInvariantSignalDistortionRatio(),
+                "snr": SignalNoiseRatio(),
+                "sdr": SignalDistortionRatio(),
+                "sisnr": ScaleInvariantSignalNoiseRatio(),
+                "sisdr": ScaleInvariantSignalDistortionRatio(),
             }
         )
-        self.val_metrics = MetricCollection(
-            {
-                "val_snr": SignalNoiseRatio(),
-                "val_sdr": SignalDistortionRatio(),
-                "val_sisnr": ScaleInvariantSignalNoiseRatio(),
-                "val_sisdr": ScaleInvariantSignalDistortionRatio(),
-            }
-        )
-        self.dns_mos = DNSMOS()
+        self.train_metrics = metrics.clone(prefix="train_")
+        self.val_metrics = metrics.clone(prefix="val_")
+        self.dns_mos = DNSMOS(sample_rate=self.model.config.sample_rate)
         self.autoencoder: bool = getattr(self.model.config, "autoencoder", True)
         self.sync_dist = sync_dist
         self.use_ema = use_ema
@@ -76,49 +69,13 @@ class DenoisersLightningModule(LightningModule):
     def training_step(self, batch: Batch, batch_idx: Any) -> torch.Tensor:
         """Train step."""
         outputs = self(batch.noisy)
+        return self._compute_loss(outputs, batch, self.train_metrics, "train")
 
-        if self.autoencoder:
-            l1_loss = self.loss_fn(outputs.audio, batch.audio)
-        else:
-            l1_loss = self.loss_fn(outputs.noise, batch.noisy - batch.audio)
-
-        stft_loss = self.stft_loss(outputs.audio.float(), batch.audio.float())
-
-        loss = l1_loss + stft_loss
-
-        metrics = self.train_metrics(outputs.audio, batch.audio)
-
-        self.log("train_loss", loss, prog_bar=True, sync_dist=self.sync_dist)
-        self.log_dict(
-            {**metrics, "train_stft_loss": stft_loss, "train_l1_loss": l1_loss},
-            sync_dist=self.sync_dist,
-        )
-
-        return loss
-
-    def validation_step(self, batch: Any, batch_idx: Any) -> torch.Tensor:
+    def validation_step(self, batch: Batch, batch_idx: Any) -> torch.Tensor:
         """Val step."""
-        if self.use_ema:
-            outputs = self.ema_model(batch.noisy)
-        else:
-            outputs = self.model(batch.noisy)
-
-        if self.autoencoder:
-            l1_loss = self.loss_fn(outputs.audio, batch.audio)
-        else:
-            l1_loss = self.loss_fn(outputs.noise, batch.noisy - batch.audio)
-
-        stft_loss = self.stft_loss(outputs.audio.float(), batch.audio.float())
-
-        loss = l1_loss + stft_loss
-
-        metrics = self.val_metrics(outputs.audio, batch.audio)
-
-        self.log("val_loss", loss, prog_bar=True, sync_dist=self.sync_dist)
-        self.log_dict(
-            {**metrics, "val_stft_loss": stft_loss, "val_l1_loss": l1_loss},
-            sync_dist=self.sync_dist,
-        )
+        model = self.ema_model if self.use_ema else self.model
+        outputs = model(batch.noisy)
+        loss = self._compute_loss(outputs, batch, self.val_metrics, "val")
 
         self.last_val_batch = {
             "outputs": (
@@ -131,19 +88,41 @@ class DenoisersLightningModule(LightningModule):
 
         return loss
 
+    def _compute_loss(
+        self,
+        outputs: DenoiserModelOutputs,
+        batch: Batch,
+        metrics: MetricCollection,
+        stage: str,
+    ) -> torch.Tensor:
+        """Compute the L1 + STFT loss and log it with the metrics for a stage."""
+        if self.autoencoder:
+            l1_loss = self.loss_fn(outputs.audio, batch.audio)
+        else:
+            l1_loss = self.loss_fn(outputs.noise, batch.noisy - batch.audio)
+
+        stft_loss = self.stft_loss(outputs.audio.float(), batch.audio.float())
+        loss = l1_loss + stft_loss
+
+        self.log(f"{stage}_loss", loss, prog_bar=True, sync_dist=self.sync_dist)
+        self.log_dict(
+            {
+                **metrics(outputs.audio, batch.audio),
+                f"{stage}_stft_loss": stft_loss,
+                f"{stage}_l1_loss": l1_loss,
+            },
+            sync_dist=self.sync_dist,
+        )
+
+        return loss
+
     @rank_zero_only
     def on_validation_epoch_end(self) -> None:
         """Val epoch end."""
         outputs = self.last_val_batch["outputs"]
         audio, noisy, preds, lengths = outputs
 
-        score = deep_noise_suppression_mean_opinion_score(
-            torchaudio.functional.resample(
-                preds.cpu(), self.model.config.sample_rate, 16000
-            ),
-            16000,
-            False,
-        ).mean()
+        score = self.dns_mos(preds.cpu())
         wandb.log({"dns_mos": score})
 
         log_audio_batch(
@@ -208,49 +187,6 @@ class FlowMatchingLightningModule(DenoisersLightningModule):
         )
 
         preds = model.predict_clean(sample, noisy, t)
+        outputs = DenoiserModelOutputs(audio=preds)
 
-        l1_loss = self.loss_fn(preds, audio)
-        stft_loss = self.stft_loss(preds.float(), audio.float())
-
-        loss = l1_loss + stft_loss
-
-        metrics = self.train_metrics(preds, audio)
-
-        self.log("train_loss", loss, prog_bar=True, sync_dist=self.sync_dist)
-        self.log_dict(
-            {**metrics, "train_stft_loss": stft_loss, "train_l1_loss": l1_loss},
-            sync_dist=self.sync_dist,
-        )
-
-        return loss
-
-    def validation_step(self, batch: Any, batch_idx: Any) -> torch.Tensor:
-        """Val step."""
-        if self.use_ema:
-            outputs = self.ema_model(batch.noisy)
-        else:
-            outputs = self.model(batch.noisy)
-
-        l1_loss = self.loss_fn(outputs.audio, batch.audio)
-        stft_loss = self.stft_loss(outputs.audio.float(), batch.audio.float())
-
-        loss = l1_loss + stft_loss
-
-        metrics = self.val_metrics(outputs.audio, batch.audio)
-
-        self.log("val_loss", loss, prog_bar=True, sync_dist=self.sync_dist)
-        self.log_dict(
-            {**metrics, "val_stft_loss": stft_loss, "val_l1_loss": l1_loss},
-            sync_dist=self.sync_dist,
-        )
-
-        self.last_val_batch = {
-            "outputs": (
-                batch.audio.detach(),
-                batch.noisy.detach(),
-                outputs.audio.detach(),
-                batch.lengths.detach(),
-            ),
-        }
-
-        return loss
+        return self._compute_loss(outputs, batch, self.train_metrics, "train")

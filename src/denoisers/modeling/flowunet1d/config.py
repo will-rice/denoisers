@@ -4,6 +4,8 @@ from typing import Any, Optional
 
 from transformers import PretrainedConfig
 
+from denoisers.modeling.unet1d.config import DEFAULT_CHANNELS
+
 
 class FlowUNet1DConfig(PretrainedConfig):
     """Configuration class to store the configuration of a `FlowUNet1DModel`."""
@@ -12,20 +14,7 @@ class FlowUNet1DConfig(PretrainedConfig):
 
     def __init__(
         self,
-        channels: tuple[int, ...] = (
-            32,
-            64,
-            96,
-            128,
-            160,
-            192,
-            224,
-            256,
-            288,
-            320,
-            352,
-            384,
-        ),
+        channels: tuple[int, ...] = DEFAULT_CHANNELS,
         kernel_size: int = 3,
         num_groups: Optional[int] = None,
         dropout: float = 0.1,

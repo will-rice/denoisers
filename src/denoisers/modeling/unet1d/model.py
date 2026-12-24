@@ -6,16 +6,11 @@ import torch
 from torch import Tensor, nn
 from transformers import PreTrainedModel
 
-from denoisers.modeling.unet1d.config import UNet1DConfig
-from denoisers.modeling.unet1d.modules import DownBlock1D, MidBlock1D, UpBlock1D
+from denoisers.modeling.outputs import DenoiserModelOutputs
+from denoisers.modeling.unet1d.config import DEFAULT_CHANNELS, UNet1DConfig
+from denoisers.modeling.unet1d.modules import MidBlock1D, build_decoder, build_encoder
 
-
-class UNet1DModelOutputs:
-    """Class for holding model outputs."""
-
-    def __init__(self, audio: Tensor, noise: Optional[Tensor] = None) -> None:
-        self.audio = audio
-        self.noise = noise
+UNet1DModelOutputs = DenoiserModelOutputs
 
 
 class UNet1DModel(PreTrainedModel):
@@ -53,20 +48,7 @@ class UNet1D(nn.Module):
 
     def __init__(
         self,
-        channels: tuple[int, ...] = (
-            32,
-            64,
-            96,
-            128,
-            160,
-            192,
-            224,
-            256,
-            288,
-            320,
-            352,
-            384,
-        ),
+        channels: tuple[int, ...] = DEFAULT_CHANNELS,
         kernel_size: int = 3,
         num_groups: Optional[int] = None,
         activation: str = "silu",
@@ -81,46 +63,17 @@ class UNet1D(nn.Module):
             kernel_size=kernel_size,
             padding=kernel_size // 2,
         )
-        self.encoder_layers = nn.ModuleList(
-            [
-                DownBlock1D(
-                    channels[i],
-                    out_channels=channels[i + 1],
-                    kernel_size=kernel_size,
-                    num_groups=num_groups,
-                    dropout=dropout,
-                    activation=activation,
-                    norm_type=norm_type,
-                    legacy_layout=legacy_layout,
-                )
-                for i in range(len(channels) - 1)
-            ],
-        )
-        self.middle = MidBlock1D(
-            in_channels=channels[-1],
-            out_channels=channels[-1],
-            kernel_size=kernel_size,
-            num_groups=num_groups,
-            dropout=dropout,
-            activation=activation,
-            norm_type=norm_type,
-            legacy_layout=legacy_layout,
-        )
-        self.decoder_layers = nn.ModuleList(
-            [
-                UpBlock1D(
-                    channels[i + 1],
-                    out_channels=channels[i],
-                    kernel_size=kernel_size,
-                    num_groups=num_groups,
-                    dropout=dropout,
-                    activation=activation,
-                    norm_type=norm_type,
-                    legacy_layout=legacy_layout,
-                )
-                for i in reversed(range(len(channels) - 1))
-            ],
-        )
+        block_kwargs: dict[str, Any] = {
+            "kernel_size": kernel_size,
+            "num_groups": num_groups,
+            "dropout": dropout,
+            "activation": activation,
+            "norm_type": norm_type,
+            "legacy_layout": legacy_layout,
+        }
+        self.encoder_layers = build_encoder(channels, **block_kwargs)
+        self.middle = MidBlock1D(channels[-1], channels[-1], **block_kwargs)
+        self.decoder_layers = build_decoder(channels, **block_kwargs)
         self.out_conv = nn.Sequential(
             nn.Conv1d(channels[0] + 1, 1, kernel_size=1, padding=0),
             nn.Tanh(),

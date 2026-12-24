@@ -4,6 +4,8 @@ from typing import Any, Optional
 
 from transformers import PretrainedConfig
 
+DEFAULT_CHANNELS = tuple(range(24, 289, 24))
+
 
 class WaveUNetConfig(PretrainedConfig):
     """Configuration class to store the configuration of a `WaveUNetModel`."""
@@ -12,20 +14,7 @@ class WaveUNetConfig(PretrainedConfig):
 
     def __init__(
         self,
-        in_channels: tuple[int, ...] = (
-            24,
-            48,
-            72,
-            96,
-            120,
-            144,
-            168,
-            192,
-            216,
-            240,
-            264,
-            288,
-        ),
+        in_channels: tuple[int, ...] = DEFAULT_CHANNELS,
         downsample_kernel_size: int = 15,
         upsample_kernel_size: int = 5,
         dropout: float = 0.1,

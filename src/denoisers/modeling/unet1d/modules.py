@@ -1,6 +1,6 @@
 """Modules for 1D U-Net."""
 
-from typing import Optional
+from typing import Any, Optional
 
 from torch import Tensor, nn
 
@@ -207,3 +207,23 @@ class MidBlock1D(nn.Module):
             x = x + residual
         x = self.res_block_2(x)
         return x
+
+
+def build_encoder(channels: tuple[int, ...], **block_kwargs: Any) -> nn.ModuleList:
+    """Build one downsampling block per consecutive pair of channels."""
+    return nn.ModuleList(
+        [
+            DownBlock1D(channels[i], channels[i + 1], **block_kwargs)
+            for i in range(len(channels) - 1)
+        ]
+    )
+
+
+def build_decoder(channels: tuple[int, ...], **block_kwargs: Any) -> nn.ModuleList:
+    """Build the upsampling blocks mirroring `build_encoder`, deepest first."""
+    return nn.ModuleList(
+        [
+            UpBlock1D(channels[i + 1], channels[i], **block_kwargs)
+            for i in reversed(range(len(channels) - 1))
+        ]
+    )
