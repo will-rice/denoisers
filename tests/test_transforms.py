@@ -53,13 +53,16 @@ def test_filter_transform() -> None:
 
 def test_clip_transform() -> None:
     """Test clip transform."""
-    transform = ClipTransform(p=1.0, clip_ceil=0.5, clip_floor=-0.5)
+    transform = ClipTransform(p=1.0, clip_ceil=0.5, clip_floor=0.5)
     audio = sine_wave(800, 1, 16000)
     noisy_audio = transform(audio.clone())
 
     assert isinstance(noisy_audio, Tensor)
     assert audio.shape == noisy_audio.shape
     assert not torch.isclose(audio, noisy_audio).all()
+
+    # Clipping is symmetric, so negative peaks keep their sign.
+    torch.testing.assert_close(noisy_audio, audio.clamp(-0.5, 0.5))
 
     noisy_audio = transform(audio.numpy())
     assert isinstance(noisy_audio, Tensor)

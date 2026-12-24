@@ -122,8 +122,7 @@ class ClipTransform(RandomTransform):
     def augment(self, x: Tensor) -> Tensor:
         """Apply the transform unconditionally."""
         clip_level = self.get_clip()
-        x[torch.abs(x) > clip_level] = clip_level
-        return x
+        return x.clamp(-clip_level, clip_level)
 
 
 class BreakTransform(RandomTransform):
