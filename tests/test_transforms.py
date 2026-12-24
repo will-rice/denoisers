@@ -195,7 +195,7 @@ def test_aligned_room_simulator(sample_rate: int) -> None:
         output = transform(impulse, sample_rate)
         assert output.shape == impulse.shape
         assert output.dtype == impulse.dtype
-        assert abs(int(np.abs(output).argmax()) - 1000) <= 1
+        assert abs(int(np.argmax(np.abs(output))) - 1000) <= 1
 
 
 @pytest.mark.parametrize("sample_rate", [8000, 24000, 48000])
