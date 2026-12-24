@@ -24,6 +24,8 @@ A same-backbone comparison found GAN training matched or beat diffusion and flow
 
 RE-USE tested three dereverberation targets. **Clean speech shifted to match the direct path** beat early-reflection targets (PESQ 2.40→2.70), and the unshifted clean target was worst ([RE-USE](https://arxiv.org/abs/2603.02641)).
 
+*Update: `AudioDataset` now removes this delay with `AlignedRoomSimulator`. This section describes the behaviour before that fix.*
+
 `AudioDataset` uses that worst case. It applies `RoomSimulator` with probability 0.8 and returns the original audio as the target. I passed an impulse through 40 random default rooms at each rate. The strongest peak arrived **2.1–2.7 ms late at 24 kHz and 1.2–1.9 ms late at 48 kHz**, or roughly 50–90 samples. That penalises a waveform L1 loss and sample-aligned metrics such as SI-SDR. The effect on this repo's trained models is unmeasured.
 
 Curation has limits. RE-USE's light quality filter (2,506 of 2,518 hours kept) beat no filter, while a strict one (629 hours) led early and then fell behind ([RE-USE](https://arxiv.org/abs/2603.02641)). URGENT's baseline keeps 700 of 2,500 hours, and top teams stressed data quality ([URGENT 2026](https://arxiv.org/abs/2601.13531)). This repo's noise is entirely synthetic (coloured plus Gaussian), so recorded noise is the obvious gap.

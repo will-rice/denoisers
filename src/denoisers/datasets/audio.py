@@ -5,9 +5,11 @@ from pathlib import Path
 from typing import NamedTuple
 
 import torch
-from audiomentations import AddColorNoise, AddGaussianNoise, Compose, RoomSimulator
+from audiomentations import AddColorNoise, AddGaussianNoise, Compose
 from torch.utils.data import Dataset
 from torchcodec.decoders import AudioDecoder
+
+from denoisers.transforms import AlignedRoomSimulator
 
 SUPPORTED_EXTENSIONS = {".wav", ".flac", ".mp3", ".ogg"}
 SAMPLE_RATES = [8000, 16000, 22050, 24000, 32000, 44100, 48000]
@@ -44,7 +46,7 @@ class AudioDataset(Dataset):
 
         self._transforms = Compose(
             [
-                RoomSimulator(
+                AlignedRoomSimulator(
                     p=0.8, leave_length_unchanged=True, use_ray_tracing=False
                 ),
                 AddColorNoise(p=0.97),

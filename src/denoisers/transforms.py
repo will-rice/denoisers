@@ -4,8 +4,10 @@ import random
 from pathlib import Path
 
 import numpy as np
+import pyroomacoustics as pra
 import torch
 import torchaudio
+from audiomentations import RoomSimulator
 from pedalboard import Reverb  # type: ignore
 from torch import Tensor, nn
 from torchcodec.decoders import AudioDecoder
@@ -20,6 +22,30 @@ def _load_random_audio(
         AudioDecoder(path, sample_rate=sample_rate).get_all_samples().data
         for path in paths
     ]
+
+
+class AlignedRoomSimulator(RoomSimulator):
+    """Room simulator whose output stays time-aligned with its input.
+
+    Simulated impulse responses delay the signal by the time sound takes to travel
+    from the source to the microphone, plus a fixed filter delay. Without removing
+    that, the clean input is a misaligned training target for the output.
+    """
+
+    def direct_path_delay(self, sample_rate: int) -> int:
+        """Delay of the direct path in the current impulse response, in samples."""
+        source = self.room.sources[0].position
+        microphone = self.room.mic_array.R[:, 0]
+        travel_seconds = np.linalg.norm(source - microphone) / self.room.c
+        filter_delay = pra.constants.get("frac_delay_length") // 2
+        return round(travel_seconds * sample_rate) + filter_delay
+
+    def apply(self, samples: np.ndarray, sample_rate: int) -> np.ndarray:
+        """Apply the impulse response and remove its direct-path delay."""
+        delay = self.direct_path_delay(sample_rate)
+        # Pad so that advancing the output does not shorten it.
+        padding = [(0, 0)] * (samples.ndim - 1) + [(0, delay)]
+        return super().apply(np.pad(samples, padding), sample_rate)[..., delay:]
 
 
 class RandomTransform(nn.Module):

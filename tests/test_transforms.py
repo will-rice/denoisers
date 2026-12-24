@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import numpy as np
+import pytest
 import torch
 import torchaudio
 from torch import Tensor
@@ -9,6 +11,7 @@ from torchcodec.decoders import AudioDecoder
 
 from denoisers.testing import sine_wave
 from denoisers.transforms import (
+    AlignedRoomSimulator,
     BreakTransform,
     ClipTransform,
     FilterTransform,
@@ -177,3 +180,19 @@ def test_time_mask() -> None:
     noisy_spec = TimeMask(num_masks=2, size=20, p=1.0)(spec)
     assert noisy_spec.shape == spec.shape
     assert noisy_spec.sum() < spec.sum()
+
+
+@pytest.mark.parametrize("sample_rate", [8000, 24000, 48000])
+def test_aligned_room_simulator(sample_rate: int) -> None:
+    """The direct path of the reverberant output lines up with the input."""
+    transform = AlignedRoomSimulator(
+        p=1.0, leave_length_unchanged=True, use_ray_tracing=False
+    )
+    impulse = np.zeros((1, sample_rate), dtype=np.float32)
+    impulse[0, 1000] = 1.0
+
+    for _ in range(5):
+        output = transform(impulse, sample_rate)
+        assert output.shape == impulse.shape
+        assert output.dtype == impulse.dtype
+        assert abs(int(np.abs(output).argmax()) - 1000) <= 1
